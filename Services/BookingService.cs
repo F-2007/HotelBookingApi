@@ -91,7 +91,7 @@ namespace HotelBookingApi.Services
                 if (booking.Status != BookingStatus.Pending)
                     throw new InvalidOperationException("Only pending bookings can be confirmed.");
 
-                // Re-check availability and increment SoldRooms for each night
+                // Re-check availability and increment Booked Rooms for each night
                 for (var date = booking.CheckIn; date < booking.CheckOut; date = date.AddDays(1))
                 {
                     var inventory = await _context.RoomInventories
@@ -105,7 +105,7 @@ namespace HotelBookingApi.Services
                             $"No rooms available for {date}. Cannot confirm booking.");
                     }
 
-                    inventory.SoldRooms++;  // Decrement availability
+                    inventory.BookedRooms++;  // Decrement availability
                 }
 
                 booking.Status = BookingStatus.Confirmed;
@@ -174,8 +174,8 @@ namespace HotelBookingApi.Services
                     var inventory = await _context.RoomInventories
                         .FirstOrDefaultAsync(ri => ri.RoomTypeId == booking.RoomTypeId && ri.Date == date);
 
-                    if (inventory != null && inventory.SoldRooms > 0)
-                        inventory.SoldRooms--;  // Give the room back
+                    if (inventory != null && inventory.BookedRooms > 0)
+                        inventory.BookedRooms--;  // Give the room back
                 }
 
                 booking.Status = BookingStatus.Cancelled;
