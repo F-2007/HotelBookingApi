@@ -1,6 +1,233 @@
-@HotelBookingApi_HostAddress = http://localhost:5086
+# =====================================================================
+# 🏨 HOTEL RESERVATION SYSTEM API — EXECUTABLE HTTP REST TEST SUITE
+# =====================================================================
+# Use this file with Visual Studio Code REST Client extension, Visual Studio,
+# or JetBrains Rider HTTP Client to test all API scenarios directly.
+# =====================================================================
 
-GET {{HotelBookingApi_HostAddress}}/weatherforecast/
+@Host = http://localhost:5086
+@UserToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+@AdminToken = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+
+# ---------------------------------------------------------------------
+# 🔐 1. AUTHENTICATION MODULE
+# ---------------------------------------------------------------------
+
+### 1.1 Register Customer Account (User Role)
+POST {{Host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Jane Customer",
+  "email": "jane.customer@example.com",
+  "password": "UserPassword123!"
+}
+
+### 1.2 Login as Customer User
+POST {{Host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jane.customer@example.com",
+  "password": "UserPassword123!"
+}
+
+### 1.3 Login as Seeded Admin User
+POST {{Host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@hotel.com",
+  "password": "Admin123!"
+}
+
+### 1.4 Negative Test: Register Duplicate Email (Expect 400 Bad Request)
+POST {{Host}}/api/auth/register
+Content-Type: application/json
+
+{
+  "name": "Duplicate User",
+  "email": "jane.customer@example.com",
+  "password": "UserPassword123!"
+}
+
+### 1.5 Negative Test: Login Invalid Password (Expect 400 Bad Request)
+POST {{Host}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "jane.customer@example.com",
+  "password": "WrongPassword!"
+}
+
+# ---------------------------------------------------------------------
+# 🏨 2. HOTELS & ROOM TYPES MODULE
+# ---------------------------------------------------------------------
+
+### 2.1 Get All Hotels (Public)
+GET {{Host}}/api/hotels
 Accept: application/json
 
-###
+### 2.2 Search Hotels by City Filter (Public)
+GET {{Host}}/api/hotels?city=Cairo
+Accept: application/json
+
+### 2.3 Get Hotel Details by ID (Public)
+GET {{Host}}/api/hotels/1
+Accept: application/json
+
+### 2.4 Create New Hotel (Admin Only)
+POST {{Host}}/api/admin/hotels
+Authorization: Bearer {{AdminToken}}
+Content-Type: application/json
+
+{
+  "name": "Red Sea Palace",
+  "city": "Hurghada",
+  "address": "45 Coastal Hwy, Hurghada",
+  "description": "Luxury beach resort with sea view.",
+  "stars": 5,
+  "thumbnailUrl": "https://example.com/hotel.jpg"
+}
+
+### 2.5 Update Hotel Details (Admin Only)
+PUT {{Host}}/api/admin/hotels/1
+Authorization: Bearer {{AdminToken}}
+Content-Type: application/json
+
+{
+  "stars": 5,
+  "description": "Newly renovated 5-star luxury stay in Cairo."
+}
+
+### 2.6 Create Room Type for Hotel (Admin Only)
+POST {{Host}}/api/admin/hotels/1/room-types
+Authorization: Bearer {{AdminToken}}
+Content-Type: application/json
+
+{
+  "name": "Presidential Suite",
+  "capacity": 4,
+  "bedType": "King Extra Large",
+  "basePrice": 350.00,
+  "description": "Top floor luxury suite with private balcony."
+}
+
+### 2.7 Negative Test: Create Hotel Without Admin Token (Expect 403 Forbidden)
+POST {{Host}}/api/admin/hotels
+Authorization: Bearer {{UserToken}}
+Content-Type: application/json
+
+{
+  "name": "Unauthorized Hotel",
+  "city": "Cairo",
+  "stars": 3
+}
+
+# ---------------------------------------------------------------------
+# 📊 3. ROOM INVENTORY & AVAILABILITY MODULE
+# ---------------------------------------------------------------------
+
+### 3.1 Set Daily Room Inventory Count (Admin Only)
+PUT {{Host}}/api/admin/room-inventory
+Authorization: Bearer {{AdminToken}}
+Content-Type: application/json
+
+{
+  "roomTypeId": 1,
+  "date": "2026-08-25",
+  "totalRooms": 5
+}
+
+### 3.2 Set Inventory For Next Day (Admin Only)
+PUT {{Host}}/api/admin/room-inventory
+Authorization: Bearer {{AdminToken}}
+Content-Type: application/json
+
+{
+  "roomTypeId": 1,
+  "date": "2026-08-26",
+  "totalRooms": 5
+}
+
+### 3.3 Check Room Availability For Date Range (Public)
+GET {{Host}}/api/room-types/1/availability?from=2026-08-25&to=2026-08-27
+Accept: application/json
+
+### 3.4 Negative Test: Invalid Date Range Query (Expect 400 Bad Request)
+GET {{Host}}/api/room-types/1/availability?from=2026-08-27&to=2026-08-25
+Accept: application/json
+
+# ---------------------------------------------------------------------
+# 📅 4. CUSTOMER RESERVATION MODULE
+# ---------------------------------------------------------------------
+
+### 4.1 Create Booking Request (Status: Pending)
+POST {{Host}}/api/bookings
+Authorization: Bearer {{UserToken}}
+Content-Type: application/json
+
+{
+  "hotelId": 1,
+  "roomTypeId": 1,
+  "checkIn": "2026-08-25",
+  "checkOut": "2026-08-27"
+}
+
+### 4.2 Get Logged-In User's Personal Bookings
+GET {{Host}}/api/me/bookings
+Authorization: Bearer {{UserToken}}
+Accept: application/json
+
+### 4.3 Negative Test: Check-In Date In Past (Expect 400 Bad Request)
+POST {{Host}}/api/bookings
+Authorization: Bearer {{UserToken}}
+Content-Type: application/json
+
+{
+  "hotelId": 1,
+  "roomTypeId": 1,
+  "checkIn": "2020-01-01",
+  "checkOut": "2020-01-05"
+}
+
+### 4.4 Negative Test: Check-In After Check-Out (Expect 400 Bad Request)
+POST {{Host}}/api/bookings
+Authorization: Bearer {{UserToken}}
+Content-Type: application/json
+
+{
+  "hotelId": 1,
+  "roomTypeId": 1,
+  "checkIn": "2026-08-28",
+  "checkOut": "2026-08-25"
+}
+
+# ---------------------------------------------------------------------
+# 🛠️ 5. ADMIN RESERVATION WORKFLOW MODULE
+# ---------------------------------------------------------------------
+
+### 5.1 Admin View All System Bookings
+GET {{Host}}/api/admin/bookings
+Authorization: Bearer {{AdminToken}}
+Accept: application/json
+
+### 5.2 Admin Filter Pending Bookings
+GET {{Host}}/api/admin/bookings?status=Pending
+Authorization: Bearer {{AdminToken}}
+Accept: application/json
+
+### 5.3 Admin Confirm Pending Booking (Decrements Available Rooms)
+PATCH {{Host}}/api/admin/bookings/1/confirm
+Authorization: Bearer {{AdminToken}}
+Accept: application/json
+
+### 5.4 User Cancel Confirmed Booking (Restores Inventory)
+PATCH {{Host}}/api/bookings/1/cancel
+Authorization: Bearer {{UserToken}}
+Accept: application/json
+
+### 5.5 Admin Reject Pending Booking
+PATCH {{Host}}/api/admin/bookings/2/reject
+Authorization: Bearer {{AdminToken}}
+Accept: application/json

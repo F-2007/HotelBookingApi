@@ -93,9 +93,9 @@ namespace HotelBookingApi.Controllers
                     .ToListAsync();
 
                 // Safety check: don't let TotalRooms drop below already-booked rooms on any date
-                var conflict = records.FirstOrDefault(r => r.TotalRooms + dto.Delta < r.SoldRooms);
+                var conflict = records.FirstOrDefault(r => r.TotalRooms + dto.Delta < r.BookedRooms);
                 if (conflict != null)
-                    return BadRequest($"Cannot apply — {conflict.SoldRooms} room(s) already booked on {conflict.Date}.");
+                    return BadRequest($"Cannot apply — {conflict.BookedRooms} room(s) already booked on {conflict.Date}.");
 
                 foreach (var r in records)
                     r.TotalRooms += dto.Delta;
